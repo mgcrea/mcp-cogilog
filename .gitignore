@@ -1,0 +1,12 @@
+.idea/
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+.claude/
+.mcp.json
+!.mcp.json.example
+.DS_Store
+coverage

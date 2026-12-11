@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cogilog": {
+      "command": "node",
+      "args": ["--import", "tsx", "src/cli.ts"]
+    }
+  }
+}
