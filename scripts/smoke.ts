@@ -12,6 +12,9 @@ const client = new Client({ name: "smoke", version: "0" });
 await Promise.all([server.connect(st), client.connect(ct)]);
 
 const LAST_YEAR = new Date().getFullYear() - 1;
+const cligne = await db!.table("cligne");
+const lastEntry =
+  (await db!.read<{ n: number }>(`select max(nbecrit) as n from ${cligne}`)).rows[0]?.n ?? 0;
 const calls: [string, Record<string, unknown>][] = [
   ["cogilog_status", {}],
   ["cogilog_list_fiscal_years", {}],
@@ -21,7 +24,7 @@ const calls: [string, Record<string, unknown>][] = [
   ["cogilog_get_balance", { fiscal_year: LAST_YEAR, prefix: ["512"] }],
   ["cogilog_list_entries", { fiscal_year: LAST_YEAR, limit: 2 }],
   ["cogilog_list_entries", { journal: "OD", whole_entries: true, limit: 1 }],
-  ["cogilog_get_entry", { entry: 1 }],
+  ["cogilog_get_entry", { entry: lastEntry }],
   ["cogilog_list_fixed_assets", { status: "active" }],
   ["cogilog_list_tables", { company_only: true }],
   ["cogilog_describe_table", { table: "mexerc00001" }],
