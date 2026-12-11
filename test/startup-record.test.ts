@@ -14,9 +14,9 @@ const info = {
 describe("buildStartupRecord", () => {
   it("rewrites the engine fields and keeps the ones it does not understand", () => {
     const previous =
-      "27.2.1;17;10;2026.1;2026.1;2026-11-25 23:08:08;22301;127.0.0.1-0.0.0.0-192.168.6.230;COGILOG Startup.app;";
+      "27.2.1;17;10;2026.1;2026.1;2026-11-25 23:08:08;22301;127.0.0.1-0.0.0.0-10.0.0.2;COGILOG Startup.app;";
     expect(buildStartupRecord(previous, info)).toBe(
-      "27.2.1;17;12;2026.3;2026.4;2026-12-11 10:46:20;22301;127.0.0.1-0.0.0.0-192.168.6.230;COGILOG Startup.app;",
+      "27.2.1;17;12;2026.3;2026.4;2026-12-11 10:46:20;22301;127.0.0.1-0.0.0.0-10.0.0.2;COGILOG Startup.app;",
     );
   });
 

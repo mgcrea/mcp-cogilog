@@ -62,15 +62,85 @@ jobs:
             }
           "
       # The tool list is the server's public contract and is easy to change by
-      # accident. Run with NO credentials: the server must still speak MCP over
-      # stdio and answer tools/list. A server that exits here shows in the client
-      # as a bare "Connection closed" with stderr swallowed.
+      # accident. HOME is pointed at nothing and the credentials blanked so no
+      # .env or dotfile is picked up. Exact sets, so a renamed tool fails here.
       - name: MCP smoke test 🧪
         run: |
-          printf '%s\n' \
-            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
-            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
-          | env HOME=/nonexistent node dist/cli.js 2>/dev/null > /tmp/tools.json
-          grep -q 'cogilog_status' /tmp/tools.json \
-            || { echo "server did not answer tools/list without credentials"; exit 1; }
+          list_tools() {
+            printf '%s\n' \
+              '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
+              '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+              '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            | env HOME=/nonexistent COGILOG_USER= COGILOG_PASSWORD= "$@" node dist/cli.js 2>/dev/null \
+            | grep -o '"name":"cogilog_[a-z0-9_]*"' | cut -d'"' -f4 | sort -u | tr '\n' ' ' | sed 's/ $//'
+          }
+          check() {
+            [ "$2" = "$3" ] || { echo "$1: tool set changed"; echo "  expected: $3"; echo "  actual:   $2"; exit 1; }
+          }
+          reads="cogilog_describe_table cogilog_get_balance cogilog_get_entry cogilog_list_accounts cogilog_list_entries cogilog_list_fiscal_years cogilog_list_fixed_assets cogilog_list_journals cogilog_list_tables cogilog_query cogilog_status"
+          # 1. Unconfigured: still speaks MCP, and says what to set.
+          check unconfigured "$(list_tools)" "cogilog_status"
+          # 2. Configured: the read tools, and no write tool.
+          check configured "$(list_tools COGILOG_USER=u COGILOG_PASSWORD=p)" "$reads"
+          # 3. Writes allowed: cogilog_execute appears.
+          check writes "$(list_tools COGILOG_USER=u COGILOG_PASSWORD=p COGILOG_ALLOW_WRITES=1)" \
+            "cogilog_describe_table cogilog_execute cogilog_get_balance cogilog_get_entry cogilog_list_accounts cogilog_list_entries cogilog_list_fiscal_years cogilog_list_fixed_assets cogilog_list_journals cogilog_list_tables cogilog_query cogilog_status"
+          echo "smoke test ok"
+
+  publish-npm:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    # id-token: write is required for OIDC trusted publishing + provenance
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout 🛎️
+        uses: actions/checkout@v5
+      - name: Setup pnpm 🔧
+        uses: pnpm/action-setup@v6
+      - name: Setup node 🔧
+        uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: "pnpm"
+          registry-url: https://registry.npmjs.org
+      - name: Install 🪄
+        run: pnpm install --frozen-lockfile
+      - name: Upgrade npm 🔧
+        # OIDC trusted publishing needs a recent npm CLI
+        run: npm install -g npm@latest
+      # A version already on npm cannot be republished, so re-running this job
+      # would fail on a duplicate. Skip instead, so pushing a tag is always safe.
+      - name: Check npm for this version 🔍
+        id: published
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$name@$version is already published — skipping publish."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish 🚀
+        if: steps.published.outputs.exists == 'false'
+        run: npm publish --provenance --access public
+
+  github-release:
+    name: GitHub Release
+    runs-on: ubuntu-latest
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout 🛎️
+        uses: actions/checkout@v5
+      - name: Create release 🏷️
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          generate_release_notes: true

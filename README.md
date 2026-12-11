@@ -93,9 +93,9 @@ pnpm install && pnpm build
 cp .env.example .env   # COGILOG_USER / COGILOG_PASSWORD
 ```
 
-The login role must exist on the cluster. Create it once as a superuser (the
-`setup/mcp-access/cogilog-mcp-setup.sh` script in the mongozest `cogilog-app` folder bootstraps it
-through a temporary local `trust` rule).
+The login role must exist on the cluster. Create it once as a superuser. The apps' own `jbo` password is computed at
+runtime, so bootstrap through a temporary local `trust` line in `data/pg_hba.conf` (`pg_ctl reload`), run
+`create role mcp login superuser password '…'`, then restore `pg_hba.conf` and reload again.
 
 MCP client config:
 
