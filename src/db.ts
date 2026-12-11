@@ -30,6 +30,11 @@ export type QueryResult<T> = {
   truncated: boolean;
 };
 
+export type TxQuery = <R = Record<string, unknown>>(
+  sql: string,
+  params?: Param[],
+) => Promise<{ rows: R[]; rowCount: number }>;
+
 export type WriteStatement = { sql: string; params?: Param[] };
 
 export type WriteResult = {
@@ -141,6 +146,34 @@ export class CogilogDb {
       };
     } finally {
       await client.query("rollback").catch(() => {});
+      client.release();
+    }
+  }
+
+  /**
+   * Run `fn` in one read-write transaction with a client of its own; rolled
+   * back unless `commit` is set, and always on error.
+   */
+  async transaction<T>(fn: (q: TxQuery) => Promise<T>, opts: { commit: boolean }): Promise<T> {
+    const client = await this.connect();
+    try {
+      await client.query("begin");
+      await client.query("set local statement_timeout = 120000");
+      const q: TxQuery = async <R = Record<string, unknown>>(sql: string, params: Param[] = []) => {
+        const res = await client.query({
+          text: sql,
+          values: params,
+          queryMode: "extended",
+        } as pg.QueryConfig);
+        return { rows: (res.rows ?? []) as R[], rowCount: res.rowCount ?? 0 };
+      };
+      const result = await fn(q);
+      await client.query(opts.commit ? "commit" : "rollback");
+      return result;
+    } catch (err) {
+      await client.query("rollback").catch(() => {});
+      throw err;
+    } finally {
       client.release();
     }
   }

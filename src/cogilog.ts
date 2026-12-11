@@ -48,7 +48,19 @@ const resolveApp = (appsDir: string, name: string): string | undefined => {
 
 const main = async (): Promise<number> => {
   loadEnvFile();
+  const argv = process.argv.slice(2);
+  // psql gets its arguments untouched: parseArgs would read its flags (-Atc…) as ours.
+  if (argv[0] === "psql") {
+    const engine = new Engine(loadConfig());
+    await engine.ensureRunning();
+    const res = spawnSync(engine.binPath("psql"), argv.slice(1), {
+      stdio: "inherit",
+      env: engine.libpqEnv(),
+    });
+    return res.status ?? 1;
+  }
   const { values, positionals } = parseArgs({
+    args: argv,
     allowPositionals: true,
     strict: false,
     options: {
@@ -173,14 +185,6 @@ const main = async (): Promise<number> => {
         ok(`Login item: ${await enableAutostart()} (takes effect at next login)`);
       else console.log(`Login item: ${autostartState()}`);
       return 0;
-    }
-    case "psql": {
-      await engine.ensureRunning();
-      const res = spawnSync(engine.binPath("psql"), rest, {
-        stdio: "inherit",
-        env: engine.libpqEnv(),
-      });
-      return res.status ?? 1;
     }
     default:
       console.error(USAGE);

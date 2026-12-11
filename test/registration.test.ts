@@ -25,9 +25,19 @@ describe("tool registration", () => {
     expect(names).toContain("cogilog_get_balance");
     expect(names).toContain("cogilog_list_fixed_assets");
     expect(names).not.toContain("cogilog_execute");
+    expect(names).not.toContain("cogilog_create_entry");
   });
 
-  it("registers cogilog_execute once writes are allowed", async () => {
-    expect(await toolNames({ ...creds, COGILOG_ALLOW_WRITES: "1" })).toContain("cogilog_execute");
+  it("registers the write tools once writes are allowed", async () => {
+    const names = await toolNames({ ...creds, COGILOG_ALLOW_WRITES: "1" });
+    for (const t of [
+      "cogilog_execute",
+      "cogilog_create_entry",
+      "cogilog_update_entry",
+      "cogilog_delete_entry",
+      "cogilog_set_lettering",
+    ]) {
+      expect(names).toContain(t);
+    }
   });
 });

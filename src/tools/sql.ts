@@ -2,9 +2,8 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import type { CogilogDb } from "#/db";
-import { backupDatabase } from "#/engine/backup";
-import { runningApps } from "#/engine/engine";
 import { wrap } from "#/tools/util";
+import { prepareWrite } from "#/tools/write-guard";
 
 const param = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 
@@ -95,8 +94,6 @@ export const registerSqlTools = (server: McpServer, db: CogilogDb, allowWrites: 
 
   if (!allowWrites) return;
 
-  let backedUp: string | undefined;
-
   server.registerTool(
     "cogilog_execute",
     {
@@ -106,8 +103,8 @@ export const registerSqlTools = (server: McpServer, db: CogilogDb, allowWrites: 
         "DRY RUN BY DEFAULT: the transaction is rolled back and only the affected row counts are reported. " +
         "Pass commit: true to keep the changes; the first commit of a session takes a pg_dump backup first. " +
         "COGILOG computes balances from cligne lines, so a set of entry lines must balance per entry " +
-        "(nbecrit) and use existing accounts (ccompt) and journals (cjourn). Quit COGILOG Compta/Immos " +
-        "before committing: they cache data while open.",
+        "(nbecrit) and use existing accounts (ccompt) and journals (cjourn). For entries, prefer " +
+        "cogilog_create_entry / cogilog_update_entry / cogilog_delete_entry, which check all of that.",
       inputSchema: z.object({
         statements: z
           .array(z.object({ sql: z.string().min(1), params: z.array(param).optional() }))
@@ -119,15 +116,7 @@ export const registerSqlTools = (server: McpServer, db: CogilogDb, allowWrites: 
     },
     async ({ statements, commit }) =>
       wrap(async () => {
-        const warnings: string[] = [];
-        if (db.engine) {
-          const apps = await runningApps(db.config);
-          if (apps.length)
-            warnings.push(`COGILOG apps are open: ${apps.map((a) => a.name).join(", ")}.`);
-        }
-        if (commit && !backedUp && db.engine) {
-          backedUp = (await backupDatabase(db.engine)).dump;
-        }
+        const { warnings, backup } = await prepareWrite(db, Boolean(commit));
         const res = await db.write(
           statements.map((s) => ({ sql: s.sql, ...(s.params ? { params: s.params } : {}) })),
           { commit: Boolean(commit) },
@@ -135,7 +124,7 @@ export const registerSqlTools = (server: McpServer, db: CogilogDb, allowWrites: 
         return {
           ...res,
           dryRun: !commit,
-          ...(commit && backedUp ? { backup: backedUp } : {}),
+          ...(backup ? { backup } : {}),
           ...(warnings.length ? { warnings } : {}),
         };
       }),

@@ -82,9 +82,9 @@ jobs:
           check unconfigured "$(list_tools)" "cogilog_status"
           # 2. Configured: the read tools, and no write tool.
           check configured "$(list_tools COGILOG_USER=u COGILOG_PASSWORD=p)" "$reads"
-          # 3. Writes allowed: cogilog_execute appears.
+          # 3. Writes allowed: cogilog_execute and the entry tools appear.
           check writes "$(list_tools COGILOG_USER=u COGILOG_PASSWORD=p COGILOG_ALLOW_WRITES=1)" \
-            "cogilog_describe_table cogilog_execute cogilog_get_balance cogilog_get_entry cogilog_list_accounts cogilog_list_entries cogilog_list_fiscal_years cogilog_list_fixed_assets cogilog_list_journals cogilog_list_tables cogilog_query cogilog_status"
+            "cogilog_create_entry cogilog_delete_entry cogilog_describe_table cogilog_execute cogilog_get_balance cogilog_get_entry cogilog_list_accounts cogilog_list_entries cogilog_list_fiscal_years cogilog_list_fixed_assets cogilog_list_journals cogilog_list_tables cogilog_query cogilog_set_lettering cogilog_status cogilog_update_entry"
           echo "smoke test ok"
 
   publish-npm:

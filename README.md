@@ -74,7 +74,17 @@ Backups: `stop`, `update` and the first committed MCP write take a `pg_dump -Fc`
 | `cogilog_list_fixed_assets`                      | Immos assets: family accounts, gross value, depreciation plans, disposals         |
 | `cogilog_list_tables` / `cogilog_describe_table` | schema discovery                                                                  |
 | `cogilog_query`                                  | any read-only SQL statement                                                       |
-| `cogilog_execute`                                | writes, only with `COGILOG_ALLOW_WRITES=1`, dry run unless `commit: true`         |
+| `cogilog_create_entry`                           | new entry, checked: balanced, accounts/journal exist, date after the lock dates   |
+| `cogilog_update_entry`                           | change an entry's date, journal, piece, labels or lines, same checks              |
+| `cogilog_delete_entry`                           | delete an entry whose date is not locked                                          |
+| `cogilog_set_lettering`                          | letter / unletter lines of one account that net to zero                           |
+| `cogilog_execute`                                | any write SQL, in one transaction                                                 |
+
+The five write tools exist only with `COGILOG_ALLOW_WRITES=1`, and are dry runs unless `commit: true`
+(the first commit of a session takes a `pg_dump` backup). The entry tools refuse any date on or before
+the company lock dates (`entreprise.verroucompta`, `verroucomptadef`) or the fiscal year's own lock, and
+leave entries COGILOG generates (opening, depreciation, VAT return) or lettered lines alone unless
+`force: true`.
 
 Reads run in a `READ ONLY` transaction, as a single statement (extended protocol), under the NOLOGIN
 role `mcp_reader` (`pg_read_all_data`, no superuser), which the server creates on first use. Writes
@@ -108,7 +118,7 @@ The server reads `.env` from the working directory, then from the package folder
 | Variable                                             | Default                                                 |                                                       |
 | ---------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------- |
 | `COGILOG_USER` / `COGILOG_PASSWORD`                  |                                                         | PostgreSQL login (required for everything but status) |
-| `COGILOG_ALLOW_WRITES`                               | off                                                     | register `cogilog_execute`                            |
+| `COGILOG_ALLOW_WRITES`                               | off                                                     | register the write tools                              |
 | `COGILOG_AUTOSTART`                                  | on                                                      | start the engine on first use                         |
 | `COGILOG_DETECTION`                                  | on                                                      | start COGILOGDetection with the engine                |
 | `COGILOG_DOSSIER`                                    | the only company                                        | 5-digit table suffix                                  |
