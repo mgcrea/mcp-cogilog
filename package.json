@@ -1,6 +1,6 @@
 {
   "name": "@mgcrea/mcp-cogilog",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Model Context Protocol server and lifecycle CLI for a local COGILOG (Compta, Immos) PostgreSQL database",
   "keywords": [
     "accounting",
@@ -44,6 +44,7 @@
   },
   "scripts": {
     "build": "tsdown",
+    "prepublishOnly": "pnpm build",
     "dev": "tsdown --watch",
     "cogilog": "node --import tsx src/cogilog.ts",
     "format": "oxfmt --write .",

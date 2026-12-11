@@ -125,6 +125,12 @@ jobs:
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Build 🏗️
+        if: steps.published.outputs.exists == 'false'
+        run: pnpm build
+      - name: Check the tarball 🔍
+        if: steps.published.outputs.exists == 'false'
+        run: npm pack --dry-run 2>&1 | grep -q "dist/cli.js" || { echo "::error::dist/cli.js is not in the package"; exit 1; }
       - name: Publish 🚀
         if: steps.published.outputs.exists == 'false'
         run: npm publish --provenance --access public
